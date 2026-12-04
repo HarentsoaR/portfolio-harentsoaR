@@ -7,6 +7,7 @@ interface Props {
   isOpen: boolean;
   onClick: () => void;
   color?: string;
+  label?: string;
 }
 
 const lineVariants: Variants = {
@@ -24,11 +25,20 @@ const bottomLineVariants: Variants = {
   open: { d: "M 3 2.5 L 17 16.346" },
 };
 
-export const AnimatedHamburgerIcon: React.FC<Props> = ({ isOpen, onClick, color = "#76ABAE" }) => {
+export const AnimatedHamburgerIcon: React.FC<Props> = ({
+  isOpen,
+  onClick,
+  color = "currentColor",
+  label,
+}) => {
   return (
     <motion.button
+      type="button"
       onClick={onClick}
-      className="focus:outline-none z-50 relative h-6 w-6"
+      aria-label={label ?? (isOpen ? 'Close menu' : 'Open menu')}
+      aria-expanded={isOpen}
+      aria-controls="mobile-navigation"
+      className="focus:outline-none z-50 relative flex h-10 w-10 items-center justify-center rounded-full border border-line bg-bg/40 text-ink transition-colors hover:border-accent/50"
       animate={isOpen ? "open" : "closed"}
       initial={false}
     >

@@ -1,51 +1,53 @@
 'use client';
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+
+import { AnimatePresence, motion } from 'framer-motion';
 import emailjs from 'emailjs-com';
 import { useTranslations } from 'next-intl';
-import { FaLinkedin, FaGithub, FaMapMarkerAlt, FaEnvelope } from 'react-icons/fa';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { FaEnvelope, FaGithub, FaLinkedin, FaMapMarkerAlt } from 'react-icons/fa';
+import { FiArrowUpRight, FiCheck, FiSend } from 'react-icons/fi';
+import { Reveal } from '@/components/ui/Reveal';
 
-// Reusable component for contact info items
-const InfoItem: React.FC<{ icon: React.ReactNode; text: string; href?: string }> = ({ icon, text, href }) => (
-  <motion.a
-    href={href || '#'}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="flex items-center gap-4 text-white/80 hover:text-[#76ABAE] transition-colors"
-    variants={{
-      hidden: { opacity: 0, x: -20 },
-      visible: { opacity: 1, x: 0 },
-    }}
-  >
-    <div className="bg-white/10 p-3 rounded-full border border-white/20 text-[#76ABAE]">{icon}</div>
-    <span>{text}</span>
-  </motion.a>
-);
+type FormState = 'idle' | 'loading' | 'success' | 'error';
 
 export function Contact() {
   const t = useTranslations('Contact');
+  const profile = useTranslations('ProfileSection');
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
-  const [formState, setFormState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [formState, setFormState] = useState<FormState>('idle');
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { id, value } = e.target;
-    setFormData((prev) => ({ ...prev, [id]: value }));
+  const handleInputChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { id, value } = event.target;
+    setFormData((current) => ({ ...current, [id]: value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
     setFormState('loading');
 
-    // Replace with your actual EmailJS details
-    const serviceID = 'YOUR_SERVICE_ID';
-    const templateID = 'YOUR_TEMPLATE_ID';
-    const userID = 'YOUR_USER_ID';
+    const serviceID = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID ?? 'YOUR_SERVICE_ID';
+    const templateID = process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID ?? 'YOUR_TEMPLATE_ID';
+    const publicKey = process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY ?? 'YOUR_USER_ID';
 
-    emailjs.send(serviceID, templateID, { ...formData }, userID)
+    // If EmailJS is not configured yet, fall back to the visitor's mail client
+    // so the contact CTA always works.
+    if (serviceID.startsWith('YOUR_') || publicKey.startsWith('YOUR_')) {
+      const subject = encodeURIComponent(`Portfolio — ${formData.name || 'New project'}`);
+      const body = encodeURIComponent(
+        `${formData.message}\n\n— ${formData.name}\n${formData.email}`,
+      );
+      window.location.href = `mailto:randriamaholimanana1@gmail.com?subject=${subject}&body=${body}`;
+      setFormState('success');
+      setTimeout(() => setFormState('idle'), 4000);
+      return;
+    }
+
+    emailjs
+      .send(serviceID, templateID, { ...formData }, publicKey)
       .then(() => {
         setFormState('success');
         setFormData({ name: '', email: '', message: '' });
-        setTimeout(() => setFormState('idle'), 4000); // Reset form after 4 seconds
+        setTimeout(() => setFormState('idle'), 4000);
       })
       .catch(() => {
         setFormState('error');
@@ -53,112 +55,228 @@ export function Contact() {
       });
   };
 
+  const channels = [
+    {
+      icon: FaEnvelope,
+      label: t('emailChannel'),
+      value: 'randriamaholimanana1@gmail.com',
+      href: 'mailto:randriamaholimanana1@gmail.com',
+    },
+    {
+      icon: FaMapMarkerAlt,
+      label: t('locationChannel'),
+      value: 'Antananarivo, Madagascar',
+      href: 'https://www.google.com/maps/place/Antananarivo,+Madagascar',
+    },
+    {
+      icon: FaLinkedin,
+      label: 'LinkedIn',
+      value: '/in/harentsoa',
+      href: 'https://linkedin.com/in/harentsoa-randriamaholimanana-a005902a4',
+    },
+    {
+      icon: FaGithub,
+      label: 'GitHub',
+      value: '@HarentsoaR',
+      href: 'https://github.com/HarentsoaR',
+    },
+  ];
+
   return (
-    <section id="contact" className="py-20 md:py-28 bg-[#31363F] text-[#EEEEEE]">
-      <div className="container mx-auto px-6 max-w-6xl">
-        <motion.div
-          initial={{ opacity: 0, y: -50 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-        >
-          <h2 className="text-4xl md:text-5xl font-bold text-center mb-4 text-white">
-            {t('getInTouch')}
-          </h2>
-          <p className="text-lg text-center text-white/80 max-w-3xl mx-auto mb-16">
-            {t('intro')}
-          </p>
-        </motion.div>
+    <section id="contact" aria-labelledby="contact-title" className="relative overflow-hidden">
+      <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+        <div className="glow-orb left-1/2 top-0 h-[36rem] w-[36rem] -translate-x-1/2 bg-accent/15" />
+        <div className="absolute inset-0 grid-lines opacity-20" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,var(--bg)_80%)]" />
+      </div>
 
-        <div className="flex flex-col lg:flex-row gap-16">
-          {/* --- LEFT SIDE: Info & Map --- */}
-          <motion.div
-            className="w-full lg:w-5/12 space-y-8"
-            initial={{ opacity: 0, x: -50 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, staggerChildren: 0.1, delayChildren: 0.2 }}
-          >
-            <h3 className="text-2xl font-semibold text-[#76ABAE]">{t('contactInfo')}</h3>
-            <div className="space-y-6">
-              <InfoItem 
-                icon={<FaMapMarkerAlt />} 
-                text="Antananarivo, Madagascar" 
-                href="https://www.google.com/maps/place/Antananarivo,+Madagascar/@-18.9153836,47.4732862,12z" 
-              />
-              <InfoItem icon={<FaEnvelope />} text="randriamaholimanana1@gmail.com" href="mailto:randriamaholimanana1@gmail.com" />
-              <InfoItem icon={<FaLinkedin />} text="LinkedIn Profile" href="https://linkedin.com/in/harentsoa-randriamaholimanana-a005902a4" />
-              <InfoItem icon={<FaGithub />} text="GitHub Profile" href="https://github.com/HarentsoaR" />
-            </div>
-            <motion.div 
-              className="h-64 w-full rounded-lg overflow-hidden shadow-lg border border-white/20"
-              variants={{
-                hidden: { opacity: 0, y: 20 },
-                visible: { opacity: 1, y: 0 },
-              }}
-            >
-              <iframe
-                src="https://www.google.com/maps/embed?pb=!1m17!1m12!1m3!1d3826.960205253805!2d47.47328620432353!3d-18.91538362869702!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m2!1m1!2zMTjCsDU0JzU1LjQiUyA0N8KwMjgnMjMuOCJF!5e0!3m2!1sen!2smg!4v1719490000000!5m2!1sen!2smg"
-                className="w-full h-full min-h-[300px]"
-                style={{ border: 0 }}
-                allowFullScreen={true}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                title="Location Map"
-              />
-            </motion.div>
-          </motion.div>
+      <div className="container-shell section-pad">
+        <div className="grid gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
+          {/* Left */}
+          <div>
+            <Reveal>
+              <p className="eyebrow mb-5 flex items-center gap-3">
+                <span className="h-px w-8 bg-gradient-primary" />
+                {t('eyebrow')}
+              </p>
+            </Reveal>
 
-          {/* --- RIGHT SIDE: Form --- */}
-          <motion.div
-            className="w-full lg:w-7/12"
-            initial={{ opacity: 0, x: 50 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-          >
-            <div className="bg-[#222831] p-8 rounded-lg shadow-xl border border-white/10">
-              <AnimatePresence mode="wait">
-                {formState === 'success' ? (
-                  <motion.div
-                    key="success"
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.8 }}
-                    className="text-center py-10"
-                  >
-                    <h3 className="text-2xl font-bold text-green-400">{t('messageSent')}!</h3>
-                    <p className="text-white/80 mt-2">{t('thanks')}</p>
-                  </motion.div>
-                ) : (
-                  <motion.form
-                    key="form"
-                    onSubmit={handleSubmit}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                  >
-                    <div className="mb-5">
-                      <label htmlFor="name" className="block mb-2 font-medium text-white/90">{t('name')}</label>
-                      <input type="text" id="name" value={formData.name} onChange={handleInputChange} className="w-full px-4 py-3 bg-[#31363F] rounded-md border border-transparent focus:border-[#76ABAE] focus:ring-2 focus:ring-[#76ABAE]/50 outline-none transition-all" required />
-                    </div>
-                    <div className="mb-5">
-                      <label htmlFor="email" className="block mb-2 font-medium text-white/90">{t('email')}</label>
-                      <input type="email" id="email" value={formData.email} onChange={handleInputChange} className="w-full px-4 py-3 bg-[#31363F] rounded-md border border-transparent focus:border-[#76ABAE] focus:ring-2 focus:ring-[#76ABAE]/50 outline-none transition-all" required />
-                    </div>
-                    <div className="mb-6">
-                      <label htmlFor="message" className="block mb-2 font-medium text-white/90">{t('message')}</label>
-                      <textarea id="message" value={formData.message} onChange={handleInputChange} className="w-full px-4 py-3 bg-[#31363F] rounded-md border border-transparent focus:border-[#76ABAE] focus:ring-2 focus:ring-[#76ABAE]/50 outline-none transition-all" rows={5} required />
-                    </div>
-                    <motion.button type="submit" disabled={formState === 'loading'} className="bg-[#76ABAE] text-[#222831] px-6 py-3 rounded-full font-bold text-lg hover:bg-white transition-colors w-full disabled:bg-gray-500" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                      {formState === 'loading' ? t('sending') : t('sendMessage')}
-                    </motion.button>
-                    {formState === 'error' && <p className="text-center text-red-500 mt-4">{t('error')}</p>}
-                  </motion.form>
-                )}
-              </AnimatePresence>
+            <Reveal delay={0.06}>
+              <h2 id="contact-title" className="display-lg max-w-xl">
+                {t('title1')} <span className="text-gradient">{t('title2')}</span>
+              </h2>
+            </Reveal>
+
+            <Reveal delay={0.12}>
+              <p className="mt-7 max-w-md text-base leading-relaxed text-muted md:text-lg">
+                {t('intro')}
+              </p>
+            </Reveal>
+
+            <Reveal delay={0.18}>
+              <div className="mt-10 grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                {channels.map((channel) => {
+                  const Icon = channel.icon;
+                  return (
+                    <a
+                      key={channel.label}
+                      href={channel.href}
+                      target={channel.href.startsWith('mailto') ? undefined : '_blank'}
+                      rel="noopener noreferrer"
+                      className="group flex items-center gap-3 rounded-2xl border border-line bg-surface/40 p-4 transition-colors hover:border-accent/40 hover:bg-surface"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg text-accent-soft">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-mono text-[0.56rem] uppercase tracking-[0.16em] text-muted">
+                          {channel.label}
+                        </span>
+                        <span className="mt-0.5 block break-words text-sm leading-snug text-ink">
+                          {channel.value}
+                        </span>
+                      </span>
+                    </a>
+                  );
+                })}
+              </div>
+            </Reveal>
+
+            <Reveal delay={0.24}>
+              <div className="mt-8 rounded-3xl border border-accent/25 bg-gradient-to-br from-accent/10 via-surface/30 to-accent-soft/10 p-6">
+                <p className="eyebrow text-accent-soft">{t('availabilityTitle')}</p>
+                <p className="mt-3 font-display text-xl font-semibold text-ink">
+                  {profile('personalInfo.availability')}
+                </p>
+                <p className="mt-2 text-sm text-muted">{t('availabilityValue')}</p>
+                <div className="mt-4 flex items-center gap-2 text-xs text-muted">
+                  <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                  {t('responseTime')}
+                </div>
+              </div>
+            </Reveal>
+          </div>
+
+          {/* Form */}
+          <Reveal delay={0.1}>
+            <div className="relative">
+              <div className="absolute -inset-3 rounded-[2.5rem] bg-gradient-primary opacity-10 blur-2xl" />
+              <form
+                onSubmit={handleSubmit}
+                className="relative rounded-[2rem] glass p-6 md:p-9"
+                noValidate
+              >
+                <div className="mb-8 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="eyebrow text-accent-soft">{t('formEyebrow')}</p>
+                    <p className="mt-2 font-display text-xl font-semibold text-ink">
+                      {t('formTitle')}
+                    </p>
+                  </div>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-bg/50 text-accent-soft">
+                    <FiSend className="h-4 w-4" />
+                  </span>
+                </div>
+
+                <AnimatePresence mode="wait">
+                  {formState === 'success' ? (
+                    <motion.div
+                      key="success"
+                      initial={{ opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.96 }}
+                      className="flex flex-col items-center justify-center py-16 text-center"
+                    >
+                      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-success/15 text-success">
+                        <FiCheck className="h-7 w-7" />
+                      </span>
+                      <h3 className="mt-6 font-display text-2xl font-semibold">
+                        {t('messageSent')}
+                      </h3>
+                      <p className="mt-2 max-w-xs text-sm text-muted">{t('thanks')}</p>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="form"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="space-y-5"
+                    >
+                      <div className="grid gap-5 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="name" className="eyebrow mb-2 block">
+                            {t('name')}
+                          </label>
+                          <input
+                            id="name"
+                            name="name"
+                            type="text"
+                            autoComplete="name"
+                            value={formData.name}
+                            onChange={handleInputChange}
+                            placeholder={t('namePlaceholder')}
+                            required
+                            className="w-full rounded-2xl border border-line bg-bg/40 px-5 py-4 text-base text-ink placeholder:text-muted/50 outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/25"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="email" className="eyebrow mb-2 block">
+                            {t('email')}
+                          </label>
+                          <input
+                            id="email"
+                            name="email"
+                            type="email"
+                            autoComplete="email"
+                            value={formData.email}
+                            onChange={handleInputChange}
+                            placeholder={t('emailPlaceholder')}
+                            required
+                            className="w-full rounded-2xl border border-line bg-bg/40 px-5 py-4 text-base text-ink placeholder:text-muted/50 outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/25"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="message" className="eyebrow mb-2 block">
+                          {t('message')}
+                        </label>
+                        <textarea
+                          id="message"
+                          name="message"
+                          rows={6}
+                          value={formData.message}
+                          onChange={handleInputChange}
+                          placeholder={t('messagePlaceholder')}
+                          required
+                          className="w-full resize-none rounded-2xl border border-line bg-bg/40 px-5 py-4 text-base text-ink placeholder:text-muted/50 outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/25"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                        <button
+                          type="submit"
+                          disabled={formState === 'loading'}
+                          className="group inline-flex items-center gap-2 rounded-full bg-gradient-primary px-7 py-4 font-display text-sm font-medium text-ink-deep shadow-glow transition-all hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {formState === 'loading' ? t('sending') : t('sendMessage')}
+                          <FiArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        </button>
+                        <p className="text-xs text-muted">{t('formNote')}</p>
+                      </div>
+
+                      <div aria-live="polite">
+                        {formState === 'error' ? (
+                          <p className="text-sm text-danger">{t('error')}</p>
+                        ) : null}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </form>
             </div>
-          </motion.div>
+          </Reveal>
         </div>
       </div>
     </section>

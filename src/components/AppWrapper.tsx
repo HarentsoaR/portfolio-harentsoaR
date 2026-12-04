@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence } from 'framer-motion';
 import { LoadingScreen } from './LoadingScreen';
 import { ScrollToTopButton } from './ScrollToTopButton';
+import { SmoothScroll } from './SmoothScroll';
+import { ThemeProvider } from './theme/ThemeProvider';
 
 interface AppWrapperProps {
   children: React.ReactNode;
@@ -19,13 +21,14 @@ export const AppWrapper: React.FC<AppWrapperProps> = ({ children }) => {
 
     const timer = setTimeout(() => {
       setIsLoading(false);
-    }, 2000); // Changed from 500 to 2000 (2 seconds)
+    }, 1200);
 
     return () => clearTimeout(timer);
   }, [pathname]);
 
   return (
-    <>
+    <ThemeProvider>
+      <SmoothScroll />
       <AnimatePresence mode="wait">
         {isLoading && <LoadingScreen key="loading-screen" />}
       </AnimatePresence>
@@ -33,6 +36,6 @@ export const AppWrapper: React.FC<AppWrapperProps> = ({ children }) => {
         {children}
       </div>
       <ScrollToTopButton />
-    </>
+    </ThemeProvider>
   );
 };

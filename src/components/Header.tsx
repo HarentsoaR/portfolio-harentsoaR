@@ -1,138 +1,196 @@
-"use client";
+'use client';
 
-import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import Image from 'next/image';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { FiGithub, FiLinkedin } from 'react-icons/fi';
+import { useActiveSection } from '@/hooks/useActiveSection';
 import { useScroll } from '@/hooks/useScroll';
+import { startScroll, stopScroll } from '@/lib/scroll';
 import { AnimatedHamburgerIcon } from './AnimatedHamburgerIcon';
 import LocalSwitcher from './local-switcher';
-import { useActiveSection } from '@/hooks/useActiveSection';
+import { ThemeToggle } from './theme/ThemeToggle';
 
 const navItems = [
-  { name: 'Home', path: '/#hero-profile-section', id: 'hero-profile-section' },
-  { name: 'Career', path: '/#career', id: 'career' },
-  { name: 'Services', path: '/#services', id: 'services' }, // New Services item
-  { name: 'Skills', path: '/#skills', id: 'skills' },
-  { name: 'Projects', path: '/#projects', id: 'projects' },
-  { name: 'Contact', path: '/#contact', id: 'contact' },
+  { key: 'home', id: 'hero' },
+  { key: 'about', id: 'about' },
+  { key: 'story', id: 'story' },
+  { key: 'career', id: 'career' },
+  { key: 'projects', id: 'projects' },
+  { key: 'contact', id: 'contact' },
 ];
 
 export function Header() {
   const t = useTranslations('Header');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const isScrolled = useScroll();
+  const isScrolled = useScroll(12);
   const headerRef = useRef<HTMLElement>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
 
   useEffect(() => {
-    if (headerRef.current) {
-      setHeaderHeight(headerRef.current.offsetHeight);
-    }
+    if (headerRef.current) setHeaderHeight(headerRef.current.offsetHeight);
   }, []);
 
-  const sectionIds = navItems.map(item => item.id);
-  const activeSectionId = useActiveSection(sectionIds, headerHeight + 10);
+  useEffect(() => {
+    document.body.style.overflow = isMenuOpen ? 'hidden' : '';
+    if (isMenuOpen) stopScroll();
+    else startScroll();
+    return () => {
+      document.body.style.overflow = '';
+      startScroll();
+    };
+  }, [isMenuOpen]);
 
-  const mobileMenuVariants = {
-    open: {
-      opacity: 1,
-      y: 0,
-      transition: { staggerChildren: 0.1, delayChildren: 0.2 }
-    },
-    closed: {
-      opacity: 0,
-      y: "-100%",
-      transition: { when: "afterChildren" }
-    }
-  };
-
-  const mobileLinkVariants = {
-    open: { opacity: 1, y: 0 },
-    closed: { opacity: 0, y: 20 }
-  };
+  const activeSectionId = useActiveSection(
+    navItems.map((item) => item.id),
+    headerHeight + 10,
+  );
 
   return (
     <header
       ref={headerRef}
-      className={`fixed w-full z-50 transition-all duration-300 ${
-        isScrolled ? 'py-2 bg-[#222831]/90 backdrop-blur-lg shadow-md' : 'py-4 bg-[#222831]'
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
+        isScrolled ? 'py-2' : 'py-4 md:py-6'
       }`}
     >
-      <nav className="container mx-auto px-4 max-w-7xl"> {/* Added max-w-7xl here */}
-        <div className="flex justify-between items-center">
-          <Link href="/" className="text-xl font-bold text-[#76ABAE] hover:opacity-80 transition-opacity">
-            {t('portfolio')}
-          </Link>
-          
-          {/* Menu Desktop */}
-          <ul className="hidden md:flex md:space-x-2 items-center">
-            {navItems.map((item) => {
-              let isActive = activeSectionId === item.id;
-              // Special case for Home when at the very top or no specific section is active
-              if (item.id === 'hero-profile-section' && activeSectionId === '') {
-                isActive = true;
-              }
+      <nav
+        aria-label="Navigation"
+        className={`mx-4 flex items-center justify-between gap-4 rounded-full px-4 py-3 transition-all duration-500 md:mx-auto md:max-w-6xl md:px-6 ${
+          isScrolled ? 'glass shadow-card' : 'bg-transparent'
+        }`}
+      >
+        <Link
+          href="/"
+          onClick={() => setIsMenuOpen(false)}
+          aria-label="Harentsoa — accueil"
+          className="group flex items-center gap-2.5"
+        >
+          <Image
+            src="/usages/pfp.jpg"
+            alt="Harentsoa Randriamaholimanana"
+            className="h-9 w-9 rounded-full object-cover border border-accent/50"
+            width={40}
+            height={40}
+          />
+          <span className="font-display text-lg font-bold tracking-tight text-ink">
+            Harentsoa<span className="text-gradient-primary">.</span>
+          </span>
+        </Link>
 
-              return (
-                <li key={item.name} className="relative">
-                  <Link href={item.path}
-                    onClick={() => setIsMenuOpen(false)}
-                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                      isActive ? 'text-[#EEEEEE]' : 'text-[#EEEEEE]/70 hover:text-[#EEEEEE]'
-                    }`}
-                  >
-                    {t(item.name.toLowerCase())}
-                  </Link>
-                  {isActive && (
-                    <motion.div
-                      className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#76ABAE] rounded-full"
-                      layoutId="active-pill"
-                      transition={{ type: 'spring', stiffness: 350, damping: 30 }}
+        <ul className="hidden items-center gap-1 lg:flex">
+          {navItems.map((item) => {
+            const isActive = activeSectionId === item.id;
+            return (
+              <li key={item.key} className="relative">
+                <a
+                  href={`#${item.id}`}
+                  onClick={() => setIsMenuOpen(false)}
+                  className={`relative block px-3.5 py-2 text-sm transition-colors ${
+                    isActive ? 'text-ink' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {t(item.key)}
+                  {isActive ? (
+                    <motion.span
+                      layoutId="active-nav"
+                      className="absolute inset-x-3 -bottom-0.5 h-px bg-gradient-primary"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
                     />
-                  )}
-                </li>
-              );
-            })}
-            <li className="ml-4">
-              <LocalSwitcher />
-            </li>
-          </ul>
+                  ) : null}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
 
-          {/* Bouton Menu Mobile */}
-          <div className="md:hidden flex items-center">
-            <LocalSwitcher className="mr-4" />
-            <AnimatedHamburgerIcon isOpen={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)} />
+        <div className="flex items-center gap-2">
+          <ThemeToggle className="hidden sm:flex" />
+          <LocalSwitcher className="hidden sm:block" />
+          <div className="lg:hidden">
+            <AnimatedHamburgerIcon
+              isOpen={isMenuOpen}
+              onClick={() => setIsMenuOpen((current) => !current)}
+            />
           </div>
         </div>
-
-        {/* Menu Mobile Overlay */}
-        <AnimatePresence>
-          {isMenuOpen && (
-            <motion.div
-              initial="closed"
-              animate="open"
-              exit="closed"
-              variants={mobileMenuVariants}
-              className="absolute left-0 top-0 w-full h-screen bg-[#222831] flex flex-col items-center justify-center md:hidden"
-            >
-              <ul className="flex flex-col items-center space-y-8">
-                {navItems.map((item) => (
-                  <motion.li key={item.name} variants={mobileLinkVariants}>
-                    <Link
-                      href={item.path}
-                      onClick={() => setIsMenuOpen(false)}
-                      className="text-3xl font-semibold text-[#EEEEEE] hover:text-[#76ABAE] transition-colors"
-                    >
-                      {t(item.name.toLowerCase())}
-                    </Link>
-                  </motion.li>
-                ))}
-              </ul>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </nav>
+
+      <AnimatePresence>
+        {isMenuOpen ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            id="mobile-navigation"
+            aria-label="Navigation"
+            className="fixed inset-0 -z-10 flex flex-col overflow-y-auto bg-bg-deep/95 px-6 pb-10 pt-28 backdrop-blur-2xl lg:hidden"
+          >
+            <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+              <div className="glow-orb left-1/2 top-1/4 h-80 w-80 -translate-x-1/2 bg-accent/15" />
+              <div className="absolute inset-0 grid-lines opacity-25" />
+            </div>
+
+            <ul className="flex flex-col gap-1">
+              {navItems.map((item, index) => (
+                <motion.li
+                  key={item.key}
+                  initial={{ opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.06 + index * 0.05, duration: 0.4 }}
+                >
+                  <a
+                    href={`#${item.id}`}
+                    onClick={() => setIsMenuOpen(false)}
+                    className="group flex items-baseline justify-between border-b border-line py-5"
+                  >
+                    <span className="font-display text-3xl font-semibold text-ink transition-colors group-hover:text-accent-soft">
+                      {t(item.key)}
+                    </span>
+                    <span className="font-mono text-[0.6rem] tracking-[0.2em] text-muted">
+                      0{index + 1}
+                    </span>
+                  </a>
+                </motion.li>
+              ))}
+            </ul>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4, duration: 0.4 }}
+              className="mt-auto flex flex-col gap-6 pt-10"
+            >
+              <div className="flex items-center gap-3">
+                <ThemeToggle />
+                <LocalSwitcher />
+                <div className="flex items-center gap-3">
+                  <a
+                    href="https://github.com/HarentsoaR"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="GitHub"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-accent/50 hover:text-ink"
+                  >
+                    <FiGithub className="h-4 w-4" />
+                  </a>
+                  <a
+                    href="https://linkedin.com/in/harentsoa-randriamaholimanana-a005902a4"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="LinkedIn"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-accent/50 hover:text-ink"
+                  >
+                    <FiLinkedin className="h-4 w-4" />
+                  </a>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </header>
   );
 }

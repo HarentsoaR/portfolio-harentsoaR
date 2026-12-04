@@ -1,11 +1,10 @@
-"use client";
+'use client';
 
+import { AnimatePresence, motion } from 'framer-motion';
+import Image from 'next/image';
 import { useLocale } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useTransition } from 'react';
-import Image from 'next/image';
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useTransition } from 'react';
 
 interface LocalSwitcherProps {
   className?: string;
@@ -14,63 +13,85 @@ interface LocalSwitcherProps {
 export default function LocalSwitcher({ className }: LocalSwitcherProps) {
   const [, startTransition] = useTransition();
   const router = useRouter();
-  const localActive = useLocale();
+  const activeLocale = useLocale();
   const [isOpen, setIsOpen] = useState(false);
 
   const onSelectChange = (locale: string) => {
     startTransition(() => {
       router.replace(`/${locale}`);
-      setIsOpen(false); // Close the dropdown after selection
+      setIsOpen(false);
     });
   };
 
-  const dropdownVariants = {
-    hidden: { opacity: 0, y: -10, scale: 0.95 },
-    visible: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 300, damping: 25 } },
-    exit: { opacity: 0, y: -10, scale: 0.95 }
-  };
+  const locales = [
+    { code: 'en', label: 'English', flag: '/usages/united-kingdom.png' },
+    { code: 'fr', label: 'Français', flag: '/usages/france.png' },
+  ];
+
+  const active = locales.find((locale) => locale.code === activeLocale) ?? locales[0];
 
   return (
-    <div className={`relative inline-block ${className}`}>
+    <div className={`relative inline-block ${className ?? ''}`}>
       <button
-        className='bg-[#31363F] text-[#EEEEEE] flex items-center px-3 py-2 rounded-full hover:bg-[#76ABAE] hover:text-[#222831] transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-[#76ABAE]/50'
-        onClick={() => setIsOpen(prev => !prev)}
+        type="button"
+        onClick={() => setIsOpen((current) => !current)}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-label="Change language"
+        className="flex items-center gap-2 rounded-full border border-line bg-bg/40 px-2.5 py-2 text-xs font-medium uppercase tracking-wide text-ink transition-colors hover:border-accent/50"
       >
         <Image
-          src={localActive === 'fr' ? "/usages/france.png" : "/usages/united-kingdom.png"}
-          alt="Language Flag"
-          width={20}
-          height={20}
-          className="rounded-full mr-2 border border-white/20"
+          src={active.flag}
+          alt=""
+          width={18}
+          height={18}
+          className="rounded-full border border-white/15"
         />
-        <span className="uppercase font-medium">{localActive}</span>
+        <span>{active.code}</span>
         <motion.span
           animate={{ rotate: isOpen ? 180 : 0 }}
-          transition={{ duration: 0.3 }}
-          className="ml-2"
+          transition={{ duration: 0.25 }}
+          className="text-[0.55rem] text-muted"
         >
-          &#9660; {/* Down arrow */}
+          &#9660;
         </motion.span>
       </button>
+
       <AnimatePresence>
-        {isOpen && (
+        {isOpen ? (
           <motion.ul
-            className='absolute right-0 mt-2 bg-[#31363F] rounded-lg shadow-xl z-10 max-h-48 overflow-y-auto w-full min-w-[120px] border border-[#76ABAE]/30'
-            variants={dropdownVariants}
-            initial="hidden"
-            animate="visible"
-            exit="exit"
+            initial={{ opacity: 0, y: -8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.96 }}
+            transition={{ duration: 0.2 }}
+            role="listbox"
+            className="absolute right-0 z-50 mt-2 min-w-[9rem] overflow-hidden rounded-2xl border border-line bg-surface/95 p-1.5 shadow-card backdrop-blur-xl"
           >
-            <li onClick={() => onSelectChange('en')} className='flex items-center p-3 cursor-pointer hover:bg-[#76ABAE] hover:text-[#222831] transition-colors duration-200 rounded-t-lg whitespace-nowrap'>
-              <Image src="/usages/united-kingdom.png" alt="English Flag" width={20} height={20} className="rounded-full mr-2 border border-white/20" />
-              <span className='text-[#EEEEEE] group-hover:text-[#222831]'>English</span>
-            </li>
-            <li onClick={() => onSelectChange('fr')} className='flex items-center p-3 cursor-pointer hover:bg-[#76ABAE] hover:text-[#222831] transition-colors duration-200 rounded-b-lg whitespace-nowrap'>
-              <Image src="/usages/france.png" alt="French Flag" width={20} height={20} className="rounded-full mr-2 border border-white/20" />
-              <span className='text-[#EEEEEE] group-hover:text-[#222831]'>Français</span>
-            </li>
+            {locales.map((locale) => (
+              <li key={locale.code} role="option" aria-selected={locale.code === activeLocale}>
+                <button
+                  type="button"
+                  onClick={() => onSelectChange(locale.code)}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-surface-2 ${
+                    locale.code === activeLocale ? 'text-ink' : 'text-muted'
+                  }`}
+                >
+                  <Image
+                    src={locale.flag}
+                    alt=""
+                    width={18}
+                    height={18}
+                    className="rounded-full border border-white/15"
+                  />
+                  {locale.label}
+                  {locale.code === activeLocale ? (
+                    <span className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />
+                  ) : null}
+                </button>
+              </li>
+            ))}
           </motion.ul>
-        )}
+        ) : null}
       </AnimatePresence>
     </div>
   );
