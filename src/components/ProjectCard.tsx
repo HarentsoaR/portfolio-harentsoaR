@@ -12,6 +12,7 @@ export interface ProjectCardProps {
   liveUrl?: string;
   gitUrls?: { label: string; url: string }[];
   index?: number;
+  total?: number;
 }
 
 export function ProjectCard({
@@ -22,6 +23,7 @@ export function ProjectCard({
   liveUrl,
   gitUrls,
   index = 0,
+  total = 9,
 }: ProjectCardProps) {
   return (
     <article className="border-animated group relative flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-surface/80 shadow-card">
@@ -39,7 +41,7 @@ export function ProjectCard({
 
         <div className="absolute left-5 top-5 flex items-center gap-3">
           <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1.5 font-mono text-[0.58rem] uppercase tracking-[0.18em] text-white/85 backdrop-blur-md">
-            {String(index + 1).padStart(2, '0')} / 11
+            {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
           </span>
         </div>
 

@@ -10,19 +10,20 @@ import {
   type MotionValue,
 } from 'framer-motion';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FaGithub } from 'react-icons/fa';
 import { FiArrowUpRight } from 'react-icons/fi';
 import { ProjectCard } from '@/components/ProjectCard';
 import { Reveal } from '@/components/ui/Reveal';
-import { SectionHeading } from '@/components/ui/SectionHeading';
 import { projects } from '@/data/projects';
 
-type GalleryItemProps = {
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
+
+type DeckCardProps = {
   index: number;
   total: number;
   progress: MotionValue<number>;
-  reduced: boolean;
   title: string;
   description: string;
   image: string;
@@ -31,56 +32,115 @@ type GalleryItemProps = {
   gitUrls?: { label: string; url: string }[];
 };
 
-function GalleryItem({
+const R_POINTS = [-2.6, -1.15, -0.9, -0.5, 0, 0.5, 0.9, 1.15, 2.6];
+
+// Film-strip model: cards stack vertically from the active position.
+// Active card in front, neighbours rise from below/lift above.
+// Opacity stays at 1 on the centre cluster so cards never ghost through.
+function deckOpacity(relativeIndex: number) {
+  const d = Math.abs(relativeIndex);
+  if (d <= 0.75) return 1;
+  return Math.max(0, 1 - (d - 0.75) / 0.4);
+}
+
+function useDeckTransforms(
+  index: number,
+  total: number,
+  progress: MotionValue<number>,
+) {
+  const span = Math.max(1, total - 1);
+
+  const points = useMemo(() => {
+    const inner = R_POINTS.map((r) => (index + r) / span).filter(
+      (p) => p > 0.0001 && p < 0.9999,
+    );
+    return [0, ...inner, 1];
+  }, [index, span]);
+
+  const relative = (p: number) => p * span - index;
+
+  const y = useTransform(
+    progress,
+    points,
+    points.map((p) => -relative(p) * 680),
+  );
+  const z = useTransform(
+    progress,
+    points,
+    points.map((p) => -Math.min(Math.abs(relative(p)), 2.2) * 150),
+  );
+  const rotateX = useTransform(
+    progress,
+    points,
+    points.map((p) => clamp(relative(p) * 10, -18, 18)),
+  );
+  const rotateY = useTransform(
+    progress,
+    points,
+    points.map((p) => clamp(-relative(p) * 8, -14, 14)),
+  );
+  const scale = useTransform(
+    progress,
+    points,
+    points.map((p) => 1 - Math.min(Math.abs(relative(p)), 2.2) * 0.04),
+  );
+  const opacity = useTransform(
+    progress,
+    points,
+    points.map((p) => deckOpacity(relative(p))),
+  );
+
+  return { y, z, rotateX, rotateY, scale, opacity };
+}
+
+function DeckCard({
   index,
   total,
   progress,
-  reduced,
   title,
   description,
   image,
   technologies,
   liveUrl,
   gitUrls,
-}: GalleryItemProps) {
-  const segment = 1 / total;
-  const center = (index + 0.5) * segment;
-  const spread = segment * 0.75;
-
-  const scale = useTransform(
+}: DeckCardProps) {
+  const { y, z, rotateX, rotateY, scale, opacity } = useDeckTransforms(
+    index,
+    total,
     progress,
-    [center - spread, center, center + spread],
-    [0.96, 1, 0.96],
   );
-  const y = useTransform(
-    progress,
-    [center - spread, center, center + spread],
-    [18, 0, 18],
-  );
-  const rotate = useTransform(
-    progress,
-    [center - segment, center, center + segment],
-    [1.2, 0, -1.2],
-  );
+  const interactive = index === 0;
 
   return (
     <motion.div
-      style={
-        reduced
-          ? undefined
-          : { scale, y, rotate, transformOrigin: 'center 70%' }
-      }
-      className="w-[78vw] max-w-[22rem] shrink-0 sm:w-[58vw] lg:w-[42vw] lg:max-w-[34rem] xl:w-[36rem]"
+      style={{
+        y,
+        z,
+        rotateX,
+        rotateY,
+        scale,
+        opacity,
+        transformStyle: 'preserve-3d',
+        zIndex: 40 - Math.abs(index - 0),
+      }}
+      aria-hidden={!interactive}
+      inert={!interactive}
+      className={`absolute inset-0 flex items-center justify-center px-2 will-change-transform ${
+        interactive ? '' : 'pointer-events-none select-none'
+      }`}
     >
-      <ProjectCard
-        index={index}
-        title={title}
-        description={description}
-        image={image}
-        technologies={technologies}
-        liveUrl={liveUrl}
-        gitUrls={gitUrls}
-      />
+      <div className="w-full max-w-[23rem] xl:max-w-[30rem]">
+        <ProjectCard
+          index={index}
+          total={total}
+          title={title}
+          description={description}
+          image={image}
+          technologies={technologies}
+          liveUrl={liveUrl}
+          gitUrls={gitUrls}
+        />
+      </div>
     </motion.div>
   );
 }
@@ -91,28 +151,7 @@ export function ProjectsSection() {
   const reduced = Boolean(useReducedMotion());
 
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [distance, setDistance] = useState(0);
   const [active, setActive] = useState(0);
-
-  useEffect(() => {
-    const measure = () => {
-      if (!trackRef.current) return;
-      const trackWidth = trackRef.current.scrollWidth;
-      setDistance(Math.max(0, trackWidth - window.innerWidth + 80));
-    };
-
-    measure();
-    window.addEventListener('resize', measure);
-
-    const observer = new ResizeObserver(measure);
-    if (trackRef.current) observer.observe(trackRef.current);
-
-    return () => {
-      window.removeEventListener('resize', measure);
-      observer.disconnect();
-    };
-  }, []);
 
   const { scrollYProgress } = useScroll({
     target: wrapperRef,
@@ -125,9 +164,6 @@ export function ProjectsSection() {
     mass: 0.35,
   });
   const progress = reduced ? scrollYProgress : smoothProgress;
-
-  const x = useTransform(progress, [0, 1], [0, -distance]);
-  const dotX = useTransform(progress, [0, 1], ['0%', '100%']);
 
   useMotionValueEvent(progress, 'change', (value) => {
     const next = Math.min(
@@ -143,90 +179,116 @@ export function ProjectsSection() {
       aria-label={`${t('featuredProjects')} ${tProjects('titleAccent')}`}
       className="relative"
     >
-      {/* Desktop: pinned horizontal gallery */}
+      {/* ------------------------------------------------------------ */}
+      {/* Desktop: pinned 3D film-strip deck.                      */}
+      {/* The whole markup stays identical for reduced motion, where the */}
+      {/* vertical stack below is shown (pure CSS class switch).      */}
+      {/* ------------------------------------------------------------ */}
       <div
         ref={wrapperRef}
-        className="relative hidden lg:block"
-        style={{ height: distance ? `calc(100svh + ${distance}px)` : '130vh' }}
+        className="relative hidden motion-safe:lg:block"
+        style={{ height: `calc(100svh + ${(projects.length - 1) * 55}vh)` }}
       >
-        <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden pt-24">
+        <div className="sticky top-0 flex h-[100svh] flex-col overflow-hidden pt-24">
           <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
-            <div className="glow-orb right-[6%] top-1/4 h-96 w-96 bg-accent/10 dark:bg-accent/10" />
-            <div className="glow-orb bottom-10 left-[8%] h-80 w-80 bg-accent-soft/5 dark:bg-accent-soft/10" />
+            <div className="glow-orb right-[4%] top-1/4 h-96 w-96 bg-accent/10 dark:bg-accent/10" />
+            <div className="glow-orb bottom-10 left-[6%] h-80 w-80 bg-accent-soft/5 dark:bg-accent-soft/10" />
+            <div className="absolute inset-0 grid-lines opacity-10" />
           </div>
 
-          <div className="container-shell flex flex-col gap-8 pb-8 md:flex-row md:items-end md:justify-between">
-            <SectionHeading
-              eyebrow={tProjects('eyebrow')}
-              title={
-                <span id="projects-title">
-                  {t('featuredProjects')}{' '}
-                  <span className="text-gradient">{tProjects('titleAccent')}</span>
+          <div className="container-shell grid min-h-0 flex-1 gap-14 pb-10 xl:gap-20">
+            {/* Index sidebar */}
+            <div className="flex min-h-0 flex-col justify-center">
+              <p className="eyebrow mb-4 flex items-center gap-3">
+                <span className="h-px w-8 bg-gradient-primary" />
+                {tProjects('eyebrow')}
+              </p>
+
+              <h2 id="projects-title" className="display-md mt-4">
+                {t('featuredProjects')}{' '}
+                <span className="text-gradient">{tProjects('titleAccent')}</span>
+              </h2>
+
+              <ol className="mt-8 border-t border-line space-y-1">
+                {projects.map((project, index) => {
+                  const isActive = index === active;
+                  return (
+                    <li key={project.key} className="border-b">
+                      <button
+                        type="button"
+                        onClick={() => setActive(index)}
+                        aria-current={isActive ? 'true' : undefined}
+                        className={`group flex w-full cursor-pointer items-center gap-4 py-2 text-left ${
+                          isActive ? 'text-accent-soft' : 'text-muted/60'
+                        }`}
+                      >
+                        <span className="font-mono text-[0.56rem] tracking-[0.16em]">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-display text-sm">
+                          {t(project.key)}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="h-px transition-all duration-300 ${
+                            isActive ? 'w-8 bg-gradient-primary' : 'w-3 bg-line-strong'
+                          } group-hover:w-5"
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              <div className="mt-4 flex items-center justify-between gap-4">
+                <span className="font-mono text-[0.58rem] uppercase tracking-[0.2em] text-muted">
+                  {String(active + 1).padStart(2, '0')} /{' '}
+                  {String(projects.length).padStart(2, '0')}
                 </span>
-              }
-              description={tProjects('description')}
-            />
-
-            <div className="flex shrink-0 items-center gap-4">
-              <span className="font-mono text-xs tracking-[0.2em] text-muted">
-                {String(active + 1).padStart(2, '0')} / {String(projects.length).padStart(2, '0')}
-              </span>
-              <a
-                href="https://github.com/HarentsoaR"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-3 font-display text-sm text-ink transition-colors hover:border-accent/60"
-              >
-                <FaGithub className="h-4 w-4" />
-                {tProjects('viewGithub')}
-              </a>
+                <span className="font-mono text-[0.52rem] uppercase tracking-[0.2em] text-muted/70">
+                  {tProjects('scrollHint')}
+                </span>
+              </div>
             </div>
-          </div>
 
-          <div className="relative" style={{ perspective: '1400px' }}>
-            <motion.div
-              ref={trackRef}
-              style={{ x }}
-              className="flex w-max gap-5 pl-6 pr-20 will-change-transform [transform-style:preserve-3d] xl:pl-[calc((100vw-80rem)/2+3rem)]"
+            {/* 3D Deck */}
+            <div
+              className="relative h-full min-h-0"
+              style={{ perspective: '1800px' }}
             >
-              {projects.map((project, index) => (
-                <GalleryItem
-                  key={project.key}
-                  index={index}
-                  total={projects.length}
-                  progress={progress}
-                  reduced={reduced}
-                  title={t(project.key)}
-                  description={t(project.descriptionKey)}
-                  image={project.image}
-                  technologies={project.technologies}
-                  liveUrl={project.liveUrl}
-                  gitUrls={project.gitUrls}
-                />
-              ))}
-            </motion.div>
-          </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-1/2 top-1/2 h-[62%] w-[78%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/10 blur-3xl"
+              />
 
-          <div className="container-shell mt-8 flex items-center gap-4">
-            <div className="relative h-px flex-1 overflow-hidden bg-line">
-              <motion.div
-                style={{ scaleX: progress }}
-                className="absolute inset-y-0 left-0 w-full origin-left bg-gradient-primary"
-              />
-              <motion.span
-                style={{ x: dotX }}
-                className="absolute -top-1 h-2 w-2 -translate-x-1/2 rounded-full bg-accent shadow-glow-sm"
-              />
+              <div
+                className="relative h-full w-full"
+                style={{ transformStyle: 'preserve-3d' }}
+              >
+                {projects.map((project, index) => (
+                  <DeckCard
+                    key={project.key}
+                    index={index}
+                    total={projects.length}
+                    progress={progress}
+                    title={t(project.key)}
+                    description={t(project.descriptionKey)}
+                    image={project.image}
+                    technologies={project.technologies}
+                    liveUrl={project.liveUrl}
+                    gitUrls={project.gitUrls}
+                  />
+                ))}
+              </div>
             </div>
-            <span className="font-mono text-[0.58rem] uppercase tracking-[0.2em] text-muted">
-              {tProjects('scrollHint')}
-            </span>
           </div>
         </div>
       </div>
 
-      {/* Mobile / tablet: vertical stack */}
-      <div className="container-shell section-pad lg:hidden">
+      {/* ------------------------------------------------------------ */}
+      {/* Mobile, tablet and reduced motion: vertical stack              */}
+      {/* ------------------------------------------------------------ */}
+      <div className="container-shell section-pad motion-safe:lg:hidden">
         <div className="flex flex-col gap-6">
           <Reveal>
             <p className="eyebrow mb-5 flex items-center gap-3">
@@ -247,6 +309,7 @@ export function ProjectsSection() {
               <Reveal key={project.key} delay={Math.min(index, 5) * 0.035}>
                 <ProjectCard
                   index={index}
+                  total={projects.length}
                   title={t(project.key)}
                   description={t(project.descriptionKey)}
                   image={project.image}

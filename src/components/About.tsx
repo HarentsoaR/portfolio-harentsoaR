@@ -15,7 +15,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { FaBriefcase, FaEnvelope, FaGraduationCap, FaMapMarkerAlt } from 'react-icons/fa';
-import { FiArrowDown, FiArrowUpRight } from 'react-icons/fi';
+import { FiArrowDown } from 'react-icons/fi';
 import { Reveal } from '@/components/ui/Reveal';
 import { scrollWindowTo } from '@/lib/scroll';
 
@@ -91,9 +91,6 @@ function Counter({ value }: { value: number }) {
 /* ------------------------------------------------------------------ */
 
 function PortraitTriptych({ reduced }: { reduced: boolean }) {
-  const t = useTranslations('About');
-  const profile = useTranslations('ProfileSection');
-
   const slices = [
     { flex: '0.8 1 0%', position: '22% 18%', offset: 18 },
     { flex: '1.3 1 0%', position: '46% 8%', offset: 0 },
@@ -133,18 +130,6 @@ function PortraitTriptych({ reduced }: { reduced: boolean }) {
           <p className="font-display text-sm font-semibold text-ink">
             Harentsoa Randriamaholimanana
           </p>
-          <p className="mt-1 font-mono text-[0.56rem] uppercase tracking-[0.18em] text-muted">
-            {t('photoCaption')}
-          </p>
-        </div>
-        <div className="flex items-center justify-between gap-4 sm:shrink-0 sm:flex-col sm:items-end sm:gap-2">
-          <span className="hidden font-mono text-[0.52rem] uppercase tracking-[0.18em] text-muted/70 sm:block">
-            {t('photoLabel')}
-          </span>
-          <span className="flex items-center gap-1.5 text-[0.56rem] uppercase tracking-[0.16em] text-success">
-            <span className="h-1.5 w-1.5 rounded-full bg-success" />
-            {profile('personalInfo.availability')}
-          </span>
         </div>
       </div>
     </div>
@@ -278,14 +263,6 @@ function LanguagesStage({ reduced }: { reduced: boolean }) {
           </div>
         ))}
       </div>
-
-      <a
-        href="#contact"
-        className="group mt-9 inline-flex items-center gap-2 rounded-full border border-line px-6 py-3.5 font-display text-sm text-ink transition-colors hover:border-accent/60"
-      >
-        {t('cta')}
-        <FiArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-      </a>
     </div>
   );
 }
