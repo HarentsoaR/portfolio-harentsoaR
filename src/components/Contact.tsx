@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import emailjs from 'emailjs-com';
 import { useTranslations } from 'next-intl';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { FaEnvelope, FaGithub, FaLinkedin, FaMapMarkerAlt } from 'react-icons/fa';
+import { FaGithub, FaLinkedin } from 'react-icons/fa';
 import { FiArrowUpRight, FiCheck, FiSend } from 'react-icons/fi';
 import { Reveal } from '@/components/ui/Reveal';
 
@@ -12,7 +12,6 @@ type FormState = 'idle' | 'loading' | 'success' | 'error';
 
 export function Contact() {
   const t = useTranslations('Contact');
-  const profile = useTranslations('ProfileSection');
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [formState, setFormState] = useState<FormState>('idle');
 
@@ -56,18 +55,6 @@ export function Contact() {
   };
 
   const channels = [
-    {
-      icon: FaEnvelope,
-      label: t('emailChannel'),
-      value: 'randriamaholimanana1@gmail.com',
-      href: 'mailto:randriamaholimanana1@gmail.com',
-    },
-    {
-      icon: FaMapMarkerAlt,
-      label: t('locationChannel'),
-      value: 'Antananarivo, Madagascar',
-      href: 'https://www.google.com/maps/place/Antananarivo,+Madagascar',
-    },
     {
       icon: FaLinkedin,
       label: 'LinkedIn',
@@ -139,20 +126,6 @@ export function Contact() {
                     </a>
                   );
                 })}
-              </div>
-            </Reveal>
-
-            <Reveal delay={0.24}>
-              <div className="mt-8 rounded-3xl border border-accent/25 bg-gradient-to-br from-accent/10 via-surface/30 to-accent-soft/10 p-6">
-                <p className="eyebrow text-accent-soft">{t('availabilityTitle')}</p>
-                <p className="mt-3 font-display text-xl font-semibold text-ink">
-                  {profile('personalInfo.availability')}
-                </p>
-                <p className="mt-2 text-sm text-muted">{t('availabilityValue')}</p>
-                <div className="mt-4 flex items-center gap-2 text-xs text-muted">
-                  <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                  {t('responseTime')}
-                </div>
               </div>
             </Reveal>
           </div>

@@ -125,13 +125,9 @@ function PortraitTriptych({ reduced }: { reduced: boolean }) {
         ))}
       </div>
 
-      <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <div className="min-w-0">
-          <p className="font-display text-sm font-semibold text-ink">
-            Harentsoa Randriamaholimanana
-          </p>
-        </div>
-      </div>
+      <p className="mt-4 font-display text-sm font-semibold text-ink">
+        Harentsoa Randriamaholimanana
+      </p>
     </div>
   );
 }

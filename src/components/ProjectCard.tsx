@@ -13,6 +13,8 @@ export interface ProjectCardProps {
   gitUrls?: { label: string; url: string }[];
   index?: number;
   total?: number;
+  /** Let the page show through the card body — used by the layered 3D deck. */
+  translucent?: boolean;
 }
 
 export function ProjectCard({
@@ -24,9 +26,14 @@ export function ProjectCard({
   gitUrls,
   index = 0,
   total = 9,
+  translucent = false,
 }: ProjectCardProps) {
   return (
-    <article className="border-animated group relative flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-surface/80 shadow-card">
+    <article
+      className={`border-animated group relative flex h-full flex-col overflow-hidden rounded-3xl border border-line shadow-card ${
+        translucent ? 'bg-surface/80 dark:bg-surface/[0.94]' : 'bg-surface'
+      }`}
+    >
       {/* Media */}
       <div className="relative aspect-[16/11] w-full overflow-hidden bg-surface-2">
         <Image
@@ -51,26 +58,21 @@ export function ProjectCard({
       </div>
 
       {/* Content */}
-      <div className="flex flex-1 flex-col p-6 md:p-7">
+      <div className="flex flex-1 flex-col p-6 pb-4 md:p-7 md:pb-4">
         <h3 className="font-display text-xl font-semibold leading-tight text-ink md:text-2xl">
           {title}
         </h3>
         <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-muted">{description}</p>
 
-        <div className="mt-5 flex flex-wrap gap-2">
-          {technologies.slice(0, 5).map((tech) => (
+        <div className="mt-5 flex flex-wrap gap-1.5">
+          {technologies.map((tech) => (
             <span
               key={tech}
-              className="rounded-full border border-line px-2.5 py-1 font-mono text-[0.56rem] uppercase tracking-[0.12em] text-muted transition-colors group-hover:border-accent/30 group-hover:text-ink"
+              className="rounded-full border border-line px-2 py-1 font-mono text-[0.53rem] uppercase tracking-[0.09em] text-muted transition-colors group-hover:border-accent/30 group-hover:text-ink"
             >
               {tech}
             </span>
           ))}
-          {technologies.length > 5 ? (
-            <span className="rounded-full border border-line px-2.5 py-1 font-mono text-[0.56rem] uppercase tracking-[0.12em] text-accent-soft">
-              +{technologies.length - 5}
-            </span>
-          ) : null}
         </div>
 
         <div className="mt-auto flex flex-wrap items-center gap-4 pt-6">

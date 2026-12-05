@@ -62,46 +62,21 @@ export function Skills() {
             return (
               <Reveal key={category} delay={index * 0.06}>
                 <article className="group h-full rounded-3xl border border-line bg-surface/40 p-6 transition-colors duration-300 hover:border-accent/40 hover:bg-surface md:p-7">
-                  <div className="flex items-baseline justify-between">
-                    <h3 className="font-display text-xl font-semibold text-ink">
-                      {t(category)}
-                    </h3>
-                    <span className="font-mono text-[0.62rem] tracking-[0.18em] text-muted">
-                      {String(items.length).padStart(2, '0')}
-                    </span>
-                  </div>
+                  <h3 className="font-display text-xl font-semibold text-ink">
+                    {t(category)}
+                  </h3>
 
-                  <div className="mt-4 h-px w-full overflow-hidden bg-line">
-                    <div
-                      className="h-full bg-gradient-primary transition-all duration-700"
-                      style={{ width: `${Math.min(100, items.length * 12 + 20)}%` }}
-                    />
-                  </div>
+                  <div className="mt-4 h-px w-full bg-line" />
 
                   <div className="mt-5 flex flex-wrap gap-x-3 gap-y-2 text-sm text-muted">
-                    {items.slice(0, 5).map((skill) => (
+                    {items.map((skill) => (
                       <span key={skill.name}>{skill.name}</span>
                     ))}
-                    {items.length > 5 ? (
-                      <span className="text-accent-soft">+{items.length - 5}</span>
-                    ) : null}
                   </div>
                 </article>
               </Reveal>
             );
           })}
-
-          <Reveal delay={0.3}>
-            <div className="flex h-full flex-col justify-between rounded-3xl border border-accent/30 bg-gradient-to-br from-accent/15 via-surface/40 to-accent-soft/10 p-6 md:p-7">
-              <p className="eyebrow text-accent-soft">{t('alwaysLearning')}</p>
-              <div>
-                <p className="mt-6 font-display text-2xl font-semibold leading-tight">
-                  {t('stackNote')}
-                </p>
-                <p className="mt-3 text-sm leading-relaxed text-muted">{t('stackNoteSub')}</p>
-              </div>
-            </div>
-          </Reveal>
         </div>
       </div>
     </section>
