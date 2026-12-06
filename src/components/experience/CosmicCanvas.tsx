@@ -9,6 +9,7 @@ import { CosmicCore } from './CosmicCore';
 import { CosmicParticles } from './CosmicParticles';
 import type { CosmicPalette } from './cosmicPalette';
 import { OrbitalSystem } from './OrbitalSystem';
+import type { SectionAnchors } from './sectionAnchors';
 
 type PointerState = { x: number; y: number };
 
@@ -33,6 +34,7 @@ function usePointerRef(reduced: boolean) {
 type CosmicCanvasProps = {
   palette: CosmicPalette;
   progressRef: MutableRefObject<number>;
+  sectionsRef: MutableRefObject<SectionAnchors>;
   reduced: boolean;
   lowQuality: boolean;
   running: boolean;
@@ -41,6 +43,7 @@ type CosmicCanvasProps = {
 function SceneBody({
   palette,
   progressRef,
+  sectionsRef,
   pointerRef,
   reduced,
   lowQuality,
@@ -56,6 +59,7 @@ function SceneBody({
       <CosmicCore
         palette={palette}
         progressRef={progressRef}
+        sectionsRef={sectionsRef}
         pointerRef={pointerRef}
         reduced={reduced}
       />
@@ -73,6 +77,7 @@ function SceneBody({
 export default function CosmicCanvas({
   palette,
   progressRef,
+  sectionsRef,
   reduced,
   lowQuality,
   running,
@@ -114,12 +119,14 @@ export default function CosmicCanvas({
 
       <CameraRig
         progressRef={progressRef}
+        sectionsRef={sectionsRef}
         pointerRef={pointerRef}
         reduced={reduced}
       />
       <SceneBody
         palette={palette}
         progressRef={progressRef}
+        sectionsRef={sectionsRef}
         pointerRef={pointerRef}
         reduced={reduced}
         lowQuality={lowQuality}

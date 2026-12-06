@@ -5,59 +5,17 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { MutableRefObject } from 'react';
 import * as THREE from 'three';
 import type { CosmicPalette } from './cosmicPalette';
-
-/** The heart of the journey: a faceted crystal sheathed in its own broken
- *  shell. As the visitor travels, the shell opens into three concentric
- *  rings — the nucleus becomes an astrolabe, then a galaxy. */
-const SHARD_COUNT = 42;
-const CRYSTAL_RADIUS = 1.1;
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
-const ORBIT_BANDS = [1.5, 2.0, 2.55];
-
-type ShardSpec = {
-  direction: THREE.Vector3;
-  shellRadius: number;
-  orbitRadius: number;
-  phase: number;
-  speed: number;
-  verticalBias: number;
-  spin: THREE.Vector3;
-  size: number;
-};
-
-function buildShards(): ShardSpec[] {
-  const shards: ShardSpec[] = [];
-  for (let i = 0; i < SHARD_COUNT; i += 1) {
-    // A flattened wrap around the crystal rather than a sphere: the shards
-    // read as a fractured outer shell, never as random debris.
-    const y = (i / (SHARD_COUNT - 1) - 0.5) * 1.05;
-    const ring = Math.sqrt(Math.max(0, 1 - y * y));
-    const theta = GOLDEN_ANGLE * i;
-    const direction = new THREE.Vector3(
-      Math.cos(theta) * ring,
-      y,
-      Math.sin(theta) * ring,
-    ).normalize();
-
-    const band = i % ORBIT_BANDS.length;
-
-    shards.push({
-      direction,
-      shellRadius: 1.26 + ((i * 7) % 9) * 0.045,
-      orbitRadius: ORBIT_BANDS[band] + ((i * 5) % 7) * 0.035,
-      phase: i * 0.61,
-      speed: 0.18 + ((i * 5) % 8) * 0.032,
-      verticalBias: 0.4 + ((i * 3) % 5) * 0.05,
-      spin: new THREE.Vector3(
-        0.12 + ((i * 2) % 5) * 0.035,
-        0.16 + ((i * 3) % 4) * 0.04,
-        0.08 + ((i * 7) % 6) * 0.02,
-      ),
-      size: 0.34 + ((i * 5) % 7) * 0.05,
-    });
-  }
-  return shards;
-}
+import {
+  ASSEMBLED_RADIUS,
+  PLATE_COUNT,
+  buildAssembledTransforms,
+  buildCollapseTransforms,
+  buildPlateGeometry,
+  buildRingSpecs,
+  buildScatterTransforms,
+} from './nucleusGeometry';
+import type { PlateTransform } from './nucleusGeometry';
+import type { SectionAnchors } from './sectionAnchors';
 
 const HALO_VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -79,9 +37,27 @@ const HALO_FRAGMENT = /* glsl */ `
   }
 `;
 
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Progress of the shape parameter m across its four states. */
+function readWeights(m: number, out: Float32Array) {
+  const clamped = THREE.MathUtils.clamp(m, 0, 3);
+  const segment = Math.min(2, Math.floor(clamped));
+  const local = clamped - segment;
+  const eased = local * local * (3 - 2 * local);
+
+  out[0] = 0;
+  out[1] = 0;
+  out[2] = 0;
+  out[3] = 0;
+  out[segment] = 1 - eased;
+  out[segment + 1] = eased;
+}
+
 type CosmicCoreProps = {
   palette: CosmicPalette;
   progressRef: MutableRefObject<number>;
+  sectionsRef: MutableRefObject<SectionAnchors>;
   pointerRef: MutableRefObject<{ x: number; y: number }>;
   reduced: boolean;
 };
@@ -89,52 +65,76 @@ type CosmicCoreProps = {
 export function CosmicCore({
   palette,
   progressRef,
+  sectionsRef,
   pointerRef,
   reduced,
 }: CosmicCoreProps) {
   const root = useRef<THREE.Group>(null);
-  const shardField = useRef<THREE.InstancedMesh>(null);
-  const crystal = useRef<THREE.Mesh>(null);
+  const plateField = useRef<THREE.InstancedMesh>(null);
+  const nucleus = useRef<THREE.Mesh>(null);
+  const nucleusGlow = useRef<THREE.Mesh>(null);
   const crystalEdges = useRef<THREE.LineSegments>(null);
   const halo = useRef<THREE.Mesh>(null);
   const { size } = useThree();
   const compact = size.width < 1200;
 
-  const shards = useMemo(buildShards, []);
+  const plateGeometry = useMemo(buildPlateGeometry, []);
+  const assembled = useMemo(() => buildAssembledTransforms(ASSEMBLED_RADIUS), []);
+  const scatter = useMemo(buildScatterTransforms, []);
+  const collapse = useMemo(buildCollapseTransforms, []);
+  const ringSpecs = useMemo(buildRingSpecs, []);
 
-  const crystalGeometry = useMemo(() => {
-    const geometry = new THREE.IcosahedronGeometry(CRYSTAL_RADIUS, 0);
-    geometry.scale(1, 1.08, 1);
-    return geometry;
+  const edgeGeometry = useMemo(() => {
+    const source = new THREE.IcosahedronGeometry(ASSEMBLED_RADIUS, 0);
+    const edges = new THREE.EdgesGeometry(source, 1);
+    source.dispose();
+    return edges;
   }, []);
 
-  const edgeGeometry = useMemo(
-    () => new THREE.EdgesGeometry(crystalGeometry, 12),
-    [crystalGeometry],
-  );
-
-  const shardGeometry = useMemo(() => new THREE.OctahedronGeometry(0.17, 0), []);
-
-  const shardMaterial = useMemo(
+  const plateMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         color: '#ffffff',
         flatShading: true,
-        metalness: 0.5,
-        roughness: 0.32,
+        metalness: 0.45,
+        roughness: 0.3,
         emissive: new THREE.Color(palette.edge),
         emissiveIntensity: palette.emissive,
       }),
-    // Colours are synced below; the instance is created once.
+    // Colours are synced in the palette effect; the material is built once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
-  const localPoint = useMemo(() => new THREE.Vector3(), []);
-  const discPoint = useMemo(() => new THREE.Vector3(), []);
-  const shardColorA = useMemo(() => new THREE.Color(), []);
-  const shardColorB = useMemo(() => new THREE.Color(), []);
+  const workA = useMemo<PlateTransform>(
+    () => ({
+      position: new THREE.Vector3(),
+      quaternion: new THREE.Quaternion(),
+      scale: 1,
+    }),
+    [],
+  );
+  const workB = useMemo<PlateTransform>(
+    () => ({
+      position: new THREE.Vector3(),
+      quaternion: new THREE.Quaternion(),
+      scale: 1,
+    }),
+    [],
+  );
+  const finalPosition = useMemo(() => new THREE.Vector3(), []);
+  const finalQuaternion = useMemo(() => new THREE.Quaternion(), []);
+  const tmpQuaternion = useMemo(() => new THREE.Quaternion(), []);
+  const tmpEuler = useMemo(() => new THREE.Euler(), []);
+  const ringRadial = useMemo(() => new THREE.Vector3(), []);
+  const ringTangent = useMemo(() => new THREE.Vector3(), []);
+  const ringX = useMemo(() => new THREE.Vector3(), []);
+  const ringLocal = useMemo(() => new THREE.Vector3(), []);
+  const basis = useMemo(() => new THREE.Matrix4(), []);
+  const plateColorA = useMemo(() => new THREE.Color(), []);
+  const plateColorB = useMemo(() => new THREE.Color(), []);
+  const weights = useMemo(() => new Float32Array(4), []);
 
   const haloUniforms = useMemo(
     () => ({
@@ -145,39 +145,112 @@ export function CosmicCore({
     [],
   );
 
+  const glowUniforms = useMemo(
+    () => ({
+      uColor: { value: new THREE.Color(palette.halo) },
+      uOpacity: { value: 0 },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   useEffect(() => {
     haloUniforms.uColor.value.set(palette.halo);
-  }, [haloUniforms, palette.halo]);
+    glowUniforms.uColor.value.set(palette.halo);
+  }, [glowUniforms, haloUniforms, palette.halo]);
 
-  // Palette + glyph colours for the shard cloud.
+  // Palette + plate colours.
   useEffect(() => {
-    const material = shardMaterial;
-    material.emissive.set(palette.edge);
-    material.emissiveIntensity = palette.emissive;
-    material.metalness = palette.blending === 'additive' ? 0.45 : 0.4;
-    material.roughness = palette.blending === 'additive' ? 0.3 : 0.36;
-    material.needsUpdate = true;
+    plateMaterial.emissive.set(palette.edge);
+    plateMaterial.emissiveIntensity = palette.emissive;
+    plateMaterial.metalness = palette.blending === 'additive' ? 0.45 : 0.4;
+    plateMaterial.roughness = palette.blending === 'additive' ? 0.3 : 0.36;
+    plateMaterial.needsUpdate = true;
 
-    shardColorA.set(palette.core);
-    shardColorB.set(palette.coreAlt);
-    const mesh = shardField.current;
+    plateColorA.set(palette.core);
+    plateColorB.set(palette.coreAlt);
+    const mesh = plateField.current;
     if (mesh) {
-      for (let i = 0; i < SHARD_COUNT; i += 1) {
-        mesh.setColorAt(i, i % 3 === 0 ? shardColorA : shardColorB);
+      for (let i = 0; i < PLATE_COUNT; i += 1) {
+        mesh.setColorAt(i, i % 3 === 0 ? plateColorA : plateColorB);
       }
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-  }, [palette, shardMaterial, shardColorA, shardColorB]);
+  }, [palette, plateMaterial, plateColorA, plateColorB]);
 
   useEffect(
     () => () => {
-      crystalGeometry.dispose();
+      plateGeometry.dispose();
       edgeGeometry.dispose();
-      shardGeometry.dispose();
-      shardMaterial.dispose();
+      plateMaterial.dispose();
     },
-    [crystalGeometry, edgeGeometry, shardGeometry, shardMaterial],
+    [plateGeometry, edgeGeometry, plateMaterial],
   );
+
+  /** Writes the transform of plate `index` in state `stateIndex` (0–3). */
+  const writeState = (
+    stateIndex: number,
+    index: number,
+    out: PlateTransform,
+    t: number,
+    motion: number,
+    storySpread: number,
+  ) => {
+    if (stateIndex === 0) {
+      // Unformed matter: a loose shell slowly turning around its axis.
+      const base = scatter[index];
+      const angle = t * 0.12 * motion + index * 0.35;
+      out.position.copy(base.position).applyAxisAngle(UP, angle);
+      out.position.y += Math.sin(t * 0.5 + index) * 0.08 * motion;
+      tmpEuler.set(t * 0.18 * motion + index, t * 0.12 * motion, index * 0.2);
+      out.quaternion
+        .copy(base.quaternion)
+        .multiply(tmpQuaternion.setFromEuler(tmpEuler));
+      out.scale = base.scale * (1 + Math.sin(t * 0.8 + index) * 0.04 * motion);
+      return;
+    }
+
+    if (stateIndex === 1) {
+      // The assembled crystal: each plate holds its own face.
+      const base = assembled[index];
+      out.position.copy(base.position);
+      out.quaternion.copy(base.quaternion);
+      out.scale = base.scale * (1 + Math.sin(t * 1.2 + index * 0.4) * 0.006 * motion);
+      return;
+    }
+
+    if (stateIndex === 2) {
+      // The astrolabe: plates ride the three inclined rings.
+      const spec = ringSpecs[index];
+      const angle =
+        spec.baseAngle + t * spec.speed * motion + storySpread * Math.PI * 0.6;
+      const radius = spec.radius * (1 + storySpread * 0.07);
+
+      ringLocal.set(
+        Math.cos(angle) * radius,
+        0,
+        Math.sin(angle) * radius * spec.eccentricity,
+      );
+      ringRadial.set(Math.cos(angle), 0, Math.sin(angle)).normalize();
+      ringTangent.set(-ringRadial.z, 0, ringRadial.x);
+      ringX.crossVectors(ringTangent, ringRadial).normalize();
+
+      basis.makeBasis(ringX, ringTangent, ringRadial);
+      out.position.copy(ringLocal).applyQuaternion(spec.tilt);
+      out.quaternion
+        .copy(spec.tilt)
+        .multiply(tmpQuaternion.setFromRotationMatrix(basis));
+      out.scale = spec.scale * (1 + storySpread * 0.08);
+      return;
+    }
+
+    // Collapse: the plates spiral into a tiny, dense crown.
+    const base = collapse[index];
+    const angle = t * 0.34 * motion + index * 0.6;
+    out.position.copy(base.position).applyAxisAngle(UP, angle);
+    out.quaternion.copy(base.quaternion);
+    out.scale = base.scale * (1 + Math.sin(t * 2 + index) * 0.12 * motion);
+  };
 
   useFrame((state, delta) => {
     const p = THREE.MathUtils.clamp(progressRef.current, 0, 1);
@@ -185,20 +258,31 @@ export function CosmicCore({
     const dt = Math.min(delta, 0.1);
     const motion = reduced ? 0 : 1;
     const pointer = reduced ? { x: 0, y: 0 } : pointerRef.current;
+    const { about, story: storyStart, career } = sectionsRef.current;
 
-    // Chapters: the nucleus yields to About's profile list, then opens wide
-    // for the story and recedes before the career timeline.
-    const profile =
-      THREE.MathUtils.smoothstep(p, 0.06, 0.13) *
-      (1 - THREE.MathUtils.smoothstep(p, 0.48, 0.55));
-    const exit =
-      THREE.MathUtils.smoothstep(p, 0.78, 0.86) *
-      (1 - THREE.MathUtils.smoothstep(p, 0.94, 1));
-    // The story chapters need their column back: the core steps aside and
-    // tightens while its rings keep widening.
-    const story =
-      THREE.MathUtils.smoothstep(p, 0.5, 0.6) *
-      (1 - THREE.MathUtils.smoothstep(p, 0.76, 0.86));
+    // m 0 = scatter (hero), 1 = crystal (about), 2 = rings (story),
+    // 3 = collapse (career). Each transition is anchored to a real section.
+    const m =
+      THREE.MathUtils.smoothstep(p, about - 0.055, about - 0.005) +
+      THREE.MathUtils.smoothstep(p, storyStart - 0.02, storyStart + 0.06) +
+      THREE.MathUtils.smoothstep(p, career - 0.02, career + 0.05);
+    readWeights(m, weights);
+
+    const inAbout =
+      THREE.MathUtils.smoothstep(p, about - 0.03, about + 0.03) *
+      (1 - THREE.MathUtils.smoothstep(p, storyStart - 0.02, storyStart + 0.05));
+    const inStory =
+      THREE.MathUtils.smoothstep(p, storyStart - 0.02, storyStart + 0.05) *
+      (1 - THREE.MathUtils.smoothstep(p, career - 0.02, career + 0.05));
+    const inCareer = THREE.MathUtils.smoothstep(
+      p,
+      career - 0.02,
+      career + 0.05,
+    );
+
+    const storySpan = Math.max(0.0001, career - storyStart);
+    const storyLocal = THREE.MathUtils.clamp((p - storyStart) / storySpan, 0, 1);
+    const storySpread = inStory * storyLocal;
 
     const damp = reduced ? 1 : 1 - Math.exp(-7 * dt);
     const pointerDamp = reduced ? 1 : 1 - Math.exp(-16 * dt);
@@ -213,10 +297,11 @@ export function CosmicCore({
       const beat = 1 + Math.sin(t * 1.1) * 0.008 * motion;
       const shrink =
         1 -
-        profile * (0.56 + (compact ? 0.16 : 0)) -
-        exit * 0.6 -
-        story * (compact ? 0.24 : 0.12);
-      const lift = profile * (1.42 + (compact ? 0.6 : 0)) + exit * 1.35;
+        inAbout * (0.56 + (compact ? 0.16 : 0)) -
+        inStory * (compact ? 0.24 : 0.12) -
+        inCareer * 0.16 +
+        weights[3] * 0.05;
+      const lift = inAbout * (1.42 + (compact ? 0.6 : 0)) + inCareer * 0.9;
 
       root.current.scale.setScalar(
         THREE.MathUtils.lerp(root.current.scale.x, beat * shrink, damp),
@@ -228,72 +313,80 @@ export function CosmicCore({
       );
     }
 
-    if (crystal.current && crystalEdges.current) {
-      const crystalSpin = t * 0.16 * motion;
-      crystal.current.rotation.y = crystalSpin + p * 0.8;
-      crystal.current.rotation.x = 0.16 + Math.sin(t * 0.32) * 0.06 * motion;
-      crystalEdges.current.rotation.copy(crystal.current.rotation);
-      const pulse = 1 + Math.sin(t * 1.6) * 0.014 * motion;
-      crystal.current.scale.setScalar(pulse);
-      crystalEdges.current.scale.setScalar(pulse * 1.002);
+    if (crystalEdges.current) {
+      const edgeMaterial = crystalEdges.current.material as THREE.LineBasicMaterial;
+      const base = palette.blending === 'additive' ? 0.95 : 0.9;
+      edgeMaterial.opacity = base * weights[1];
     }
 
-    if (shardField.current) {
-      // 0 = a tight shell around the crystal, 1 = a wide orbiting galaxy.
-      const disperse = THREE.MathUtils.smoothstep(p, 0.02, 0.46);
-      const galaxy = THREE.MathUtils.smoothstep(p, 0.32, 0.76);
-      const tilt = 0.16 + galaxy * 0.65;
-      shardField.current.rotation.x =
-        THREE.MathUtils.lerp(shardField.current.rotation.x, tilt, damp);
-      shardField.current.rotation.y = t * 0.055 * motion + p * 0.55;
-      shardField.current.rotation.z = Math.sin(t * 0.16) * 0.04 * motion;
+    if (nucleus.current) {
+      const material = nucleus.current.material as THREE.MeshStandardMaterial;
+      const flare =
+        weights[0] * 0.9 +
+        weights[1] * 0.36 +
+        weights[2] * 0.66 +
+        weights[3] * 1.5;
+      const pulse = 1 + Math.sin(t * 1.6) * 0.02 * motion;
+      nucleus.current.scale.setScalar(flare * pulse);
+      material.emissiveIntensity =
+        palette.emissive * (0.5 + weights[3] * 5 + weights[2] * 0.6);
+    }
 
-      for (let i = 0; i < SHARD_COUNT; i += 1) {
-        const shard = shards[i];
-        const radius = THREE.MathUtils.lerp(
-          shard.shellRadius,
-          shard.orbitRadius,
-          disperse,
-        );
-        const angle = shard.phase + t * shard.speed * motion * (0.7 + p * 0.8);
+    if (nucleusGlow.current) {
+      const flare =
+        weights[0] * 2.2 +
+        weights[1] * 0.7 +
+        weights[2] * 1.8 +
+        weights[3] * 4.4;
+      nucleusGlow.current.scale.setScalar(flare);
+      nucleusGlow.current.quaternion.copy(state.camera.quaternion);
+      glowUniforms.uOpacity.value =
+        (palette.blending === 'additive' ? 0.32 : 0.12) *
+        (0.45 + weights[3] * 1.35 + weights[2] * 0.3);
+    }
 
-        localPoint.copy(shard.direction).multiplyScalar(radius);
-        discPoint.set(
-          Math.cos(angle) * radius * 1.18,
-          shard.direction.y * radius * 0.12 * shard.verticalBias,
-          Math.sin(angle) * radius,
+    if (plateField.current) {
+      for (let i = 0; i < PLATE_COUNT; i += 1) {
+        // A short per-plate delay makes the shell assemble in sequence
+        // instead of snapping all at once.
+        const plateM = THREE.MathUtils.clamp(
+          m - (i / (PLATE_COUNT - 1)) * 0.16,
+          0,
+          3,
         );
+        const segment = Math.min(2, Math.floor(plateM));
+        const local = plateM - segment;
+        const eased = local * local * (3 - 2 * local);
 
-        localPoint.lerp(discPoint, galaxy * 0.88);
-        localPoint.y +=
-          Math.sin(t * 0.4 + shard.phase) * 0.06 * (1 - galaxy * 0.8) * motion;
+        writeState(segment, i, workA, t, motion, storySpread);
+        writeState(segment + 1, i, workB, t, motion, storySpread);
 
-        dummy.position.copy(localPoint);
-        dummy.rotation.set(
-          t * shard.spin.x * motion + shard.phase,
-          t * shard.spin.y * motion + shard.phase * 0.7,
-          t * shard.spin.z * motion,
+        finalPosition.lerpVectors(workA.position, workB.position, eased);
+        finalQuaternion.slerpQuaternions(
+          workA.quaternion,
+          workB.quaternion,
+          eased,
         );
-        dummy.scale.setScalar(
-          shard.size *
-            THREE.MathUtils.lerp(0.85, 1.15, disperse) *
-            (1 - exit * 0.4) *
-            (compact ? 0.9 : 1),
-        );
+        // Scale lives on the instance matrix, not on the shared geometry.
+        dummy.position.copy(finalPosition);
+        dummy.quaternion.copy(finalQuaternion);
+        dummy.scale.setScalar(THREE.MathUtils.lerp(workA.scale, workB.scale, eased));
         dummy.updateMatrix();
-        shardField.current.setMatrixAt(i, dummy.matrix);
+        plateField.current.setMatrixAt(i, dummy.matrix);
       }
-      shardField.current.instanceMatrix.needsUpdate = true;
+      plateField.current.instanceMatrix.needsUpdate = true;
     }
 
     if (halo.current) {
       halo.current.quaternion.copy(state.camera.quaternion);
       haloUniforms.uOpacity.value =
-        (palette.haloOpacity + p * palette.haloOpacity * 0.8) *
+        (palette.haloOpacity +
+          p * palette.haloOpacity * 0.8 +
+          weights[3] * palette.haloOpacity * 0.9) *
         (0.92 + Math.sin(t * 0.9) * 0.08 * motion);
     }
 
-    // A whisper of parallax on the crystal itself keeps it alive under the
+    // A whisper of parallax on the sculpture itself keeps it alive under the
     // cursor without fighting the camera rig.
     if (root.current && !reduced) {
       root.current.position.x = THREE.MathUtils.lerp(
@@ -311,7 +404,6 @@ export function CosmicCore({
 
   const blending =
     palette.blending === 'additive' ? THREE.AdditiveBlending : THREE.NormalBlending;
-  const edgeOpacity = palette.blending === 'additive' ? 0.85 : 0.5;
 
   return (
     <group ref={root} rotation={[0.05, 0.35, 0.02]}>
@@ -329,39 +421,43 @@ export function CosmicCore({
       </mesh>
 
       <instancedMesh
-        ref={shardField}
-        args={[shardGeometry, shardMaterial, SHARD_COUNT]}
+        ref={plateField}
+        args={[plateGeometry, plateMaterial, PLATE_COUNT]}
         frustumCulled={false}
       />
 
-      <mesh ref={crystal} geometry={crystalGeometry}>
-        <meshStandardMaterial
-          color={palette.core}
-          metalness={0.32}
-          roughness={0.22}
-          emissive={palette.edge}
-          emissiveIntensity={palette.emissive * 0.8}
-          flatShading
-        />
-      </mesh>
       <lineSegments ref={crystalEdges} geometry={edgeGeometry}>
         <lineBasicMaterial
           color={palette.edge}
           transparent
-          opacity={edgeOpacity}
+          opacity={0}
           blending={blending}
           depthWrite={false}
         />
       </lineSegments>
 
-      <mesh scale={1.03}>
-        <icosahedronGeometry args={[CRYSTAL_RADIUS, 1]} />
-        <meshBasicMaterial
-          color={palette.halo}
+      <mesh ref={nucleus}>
+        <icosahedronGeometry args={[0.52, 1]} />
+        <meshStandardMaterial
+          color={palette.coreAlt}
+          metalness={0.3}
+          roughness={0.24}
+          emissive={palette.edge}
+          emissiveIntensity={palette.emissive}
+          flatShading
+        />
+      </mesh>
+
+      <mesh ref={nucleusGlow} renderOrder={-1}>
+        <planeGeometry args={[1, 1]} />
+        <shaderMaterial
+          uniforms={glowUniforms}
+          vertexShader={HALO_VERTEX}
+          fragmentShader={HALO_FRAGMENT}
           transparent
-          opacity={palette.blending === 'additive' ? 0.14 : 0.07}
-          blending={blending}
           depthWrite={false}
+          depthTest={false}
+          blending={blending}
         />
       </mesh>
     </group>

@@ -11,13 +11,16 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { COSMIC_DARK, COSMIC_LIGHT } from './cosmicPalette';
+import { DEFAULT_SECTION_ANCHORS } from './sectionAnchors';
+import type { SectionAnchors } from './sectionAnchors';
 
 const CosmicCanvas = dynamic(() => import('./CosmicCanvas'), { ssr: false });
 
 /** The 3D journey lives from the hero until the Skills chapter opens. */
 const JOURNEY_END_SELECTOR = '#skills';
-/** Static frame used when the visitor asks for reduced motion. */
-const REDUCED_PROGRESS = 0.2;
+/** Static frame used when the visitor asks for reduced motion.
+ *  0.3 lands in the middle of About, where the shell is fully assembled. */
+const REDUCED_PROGRESS = 0.3;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -36,9 +39,9 @@ type PresenceKey = [progress: number, opacity: number];
 const PRESENCE_LIGHT: PresenceKey[] = [
   [0, 0.95],
   [0.06, 0.78],
-  [0.12, 0.58],
-  [0.3, 0.4],
-  [0.48, 0.42],
+  [0.12, 0.62],
+  [0.3, 0.5],
+  [0.48, 0.5],
   [0.53, 0.2],
   [0.6, 0.3],
   [0.7, 0.5],
@@ -52,9 +55,9 @@ const PRESENCE_LIGHT: PresenceKey[] = [
 const PRESENCE_DARK: PresenceKey[] = [
   [0, 0.96],
   [0.06, 0.84],
-  [0.12, 0.68],
-  [0.3, 0.5],
-  [0.48, 0.54],
+  [0.12, 0.7],
+  [0.3, 0.58],
+  [0.48, 0.6],
   [0.53, 0.28],
   [0.6, 0.42],
   [0.7, 0.64],
@@ -95,6 +98,7 @@ export function CosmicJourney() {
   const progressRef = useRef(0);
   const endRef = useRef(1);
   const runningRef = useRef(true);
+  const sectionsRef = useRef<SectionAnchors>({ ...DEFAULT_SECTION_ANCHORS });
 
   const { scrollY } = useScroll();
   const progress = useTransform(scrollY, (value) =>
@@ -114,7 +118,30 @@ export function CosmicJourney() {
       const measured = anchor
         ? anchor.getBoundingClientRect().top + window.scrollY - window.innerHeight
         : fallback;
-      endRef.current = Math.max(window.innerHeight, measured, 1);
+      const end = Math.max(window.innerHeight, measured, 1);
+      endRef.current = end;
+
+      // The sculpture changes state at the real chapter boundaries, so its
+      // silhouette always matches the section the reader is looking at.
+      const fraction = (selector: string, fallbackValue: number) => {
+        const node = document.querySelector<HTMLElement>(selector);
+        if (!node) return fallbackValue;
+        const top = node.getBoundingClientRect().top + window.scrollY;
+        return clamp(top / end, 0, 1);
+      };
+      // Career is the last chapter: it should take over as soon as its opening
+      // scrolls into view, i.e. one viewport before its top reaches the rail.
+      const entry = (selector: string, fallbackValue: number) => {
+        const node = document.querySelector<HTMLElement>(selector);
+        if (!node) return fallbackValue;
+        const top = node.getBoundingClientRect().top + window.scrollY;
+        return clamp((top - window.innerHeight) / end, 0, 1);
+      };
+      sectionsRef.current = {
+        about: fraction('#about', DEFAULT_SECTION_ANCHORS.about),
+        story: fraction('#story', DEFAULT_SECTION_ANCHORS.story),
+        career: entry('#career', DEFAULT_SECTION_ANCHORS.career),
+      };
     };
 
     measure();
@@ -227,6 +254,7 @@ export function CosmicJourney() {
           key={reduced ? `static-${resolvedTheme}` : 'cosmic'}
           palette={palette}
           progressRef={progressRef}
+          sectionsRef={sectionsRef}
           reduced={reduced}
           lowQuality={lowQuality}
           running={running}

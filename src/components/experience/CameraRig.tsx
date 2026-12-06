@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo } from 'react';
 import type { MutableRefObject } from 'react';
 import * as THREE from 'three';
+import type { SectionAnchors } from './sectionAnchors';
 
 type Keyframe = {
   at: number;
@@ -48,11 +49,17 @@ function sampleCamera(p: number) {
 
 type CameraRigProps = {
   progressRef: MutableRefObject<number>;
+  sectionsRef: MutableRefObject<SectionAnchors>;
   pointerRef: MutableRefObject<{ x: number; y: number }>;
   reduced: boolean;
 };
 
-export function CameraRig({ progressRef, pointerRef, reduced }: CameraRigProps) {
+export function CameraRig({
+  progressRef,
+  sectionsRef,
+  pointerRef,
+  reduced,
+}: CameraRigProps) {
   const { camera, size } = useThree();
   const target = useMemo(() => new THREE.Vector3(), []);
   const smoothPointer = useMemo(() => new THREE.Vector2(), []);
@@ -62,18 +69,19 @@ export function CameraRig({ progressRef, pointerRef, reduced }: CameraRigProps) 
     const p = THREE.MathUtils.clamp(progressRef.current, 0, 1);
     const framed = sampleCamera(p);
     const dt = Math.min(delta, 0.1);
+    const { about, story: storyStart, career } = sectionsRef.current;
 
     // The nucleus slides to the right edge while the chapters own the page,
     // then returns for the final approach.
     const edge =
-      THREE.MathUtils.smoothstep(p, 0.05, 0.15) *
-      (1 - THREE.MathUtils.smoothstep(p, 0.46, 0.56));
+      THREE.MathUtils.smoothstep(p, about - 0.05, about + 0.05) *
+      (1 - THREE.MathUtils.smoothstep(p, storyStart - 0.04, storyStart + 0.06));
     const baseFocus = aspect >= 1.55 ? -2.15 : aspect >= 1.15 ? -1.5 : -0.3;
     // Story chapters: the astrolabe settles into the empty lower-right corner
     // so the reading column stays entirely clear.
     const story =
-      THREE.MathUtils.smoothstep(p, 0.5, 0.6) *
-      (1 - THREE.MathUtils.smoothstep(p, 0.76, 0.86));
+      THREE.MathUtils.smoothstep(p, storyStart, storyStart + 0.1) *
+      (1 - THREE.MathUtils.smoothstep(p, career - 0.06, career + 0.04));
     const storyX = story * (aspect >= 1.55 ? 2 : 1.5);
     const storyY = story * 1.05;
     const focusX = baseFocus - edge * 1.15 - storyX;

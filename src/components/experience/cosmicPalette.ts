@@ -24,8 +24,8 @@ export type CosmicPalette = {
 };
 
 export const COSMIC_LIGHT: CosmicPalette = {
-  core: '#e0e4d8',
-  coreAlt: '#d2d9ca',
+  core: '#d9dfd0',
+  coreAlt: '#c8d1be',
   edge: '#255246',
   ring: '#2c5c4f',
   dust: '#3f705f',
@@ -44,9 +44,9 @@ export const COSMIC_LIGHT: CosmicPalette = {
 };
 
 export const COSMIC_DARK: CosmicPalette = {
-  core: '#141b17',
-  coreAlt: '#1a241f',
-  edge: '#bfe3d5',
+  core: '#1e2a24',
+  coreAlt: '#26332c',
+  edge: '#c8e8db',
   ring: '#cfe3d9',
   dust: '#c6e6d8',
   halo: '#a9ccbc',
@@ -55,7 +55,7 @@ export const COSMIC_DARK: CosmicPalette = {
   keyIntensity: 1.15,
   rimIntensity: 2.4,
   edgeIntensity: 30,
-  emissive: 0.2,
+  emissive: 0.28,
   ringOpacity: 0.5,
   dustOpacity: 0.45,
   dustSize: 2.4,
