@@ -1,6 +1,6 @@
 # DESIGN.md — Harentsoa Portfolio
 
-**Direction:** *Ink & Linen* — an editorial studio on warm paper, switching to soft graphite at night. A single sage-pine accent, paper-white surfaces, hairline rules, and oversized Space Grotesk headlines. The 3D sculpture is a seven-layer monolith — the full stack rendered as carved strata that separate as the page scrolls.
+**Direction:** *Ink & Linen* — an editorial studio on warm paper, switching to soft graphite at night. A single sage-pine accent, paper-white surfaces, hairline rules, and oversized Space Grotesk headlines. The 3D sculpture is a faceted sage nucleus whose fractured shell opens into three orbiting rings as the page scrolls.
 
 **Not a copy:** the palette, sculpture, section rhythm and copy are original to Harentsoa. No reference-site text, geometry, or section order is reused — only the craft bar.
 
@@ -171,7 +171,7 @@ Rules:
 - **Pinned projects gallery:** horizontal track driven by spring-smoothed progress; each card scales `0.96→1→0.96`, lifts `18px→0→18px`, and tilts `±1.2°` as it crosses the viewport centre. Active index, counter, and progress bar follow the same spring.
 - **Marquee:** 32–40s linear, pause on hover, duplicated track, disabled for reduced motion.
 - **Cursor glow:** a single 600px circle, heavily blurred (110px), tinted `--accent-rgb` at `--glow-alpha` (0.08 light / 0.12 dark), moved with `translate3d` on a rAF lerp (0.12). The blur dissolves the circular edge — it reads as ambient light, never a visible disc. Sits above section decorations but below content; disabled on touch devices and reduced motion.
-- **3D:** a **strata monolith** — seven rounded, bevelled plates stacked into a tapered obelisk, each edged in accent light with two data nodes and an engraved front line. As the hero scrolls out, the layers separate, drift and counter-rotate on a scroll-driven `progressRef` (0 assembled → 1 unstacked), while the whole group follows the pointer across the whole viewport. Two thin orbital rings and fine dust complete the object. Palette swaps per theme (stone-green by day, pale sage at night). WebGL at ≤1.5 DPR; lazy-loaded; CSS orb fallback when unavailable.
+- **3D:** a **seed nucleus** — a faceted sage crystal wrapped in its own fractured shell of shards. At the hero the shell hugs the facets like cracked armour; as the journey advances the shards release into three concentric, inclined rings and the crystal keeps turning, so the object evolves from crystal to astrolabe to galaxy. During the reading chapters it yields to the right of the column and tightens again, then collapses into a compact nucleus and dissolves before Projects. Two thin orbital rings and fine dust complete the composition. The whole group follows the pointer with a short, direct response (scroll only biases the spin). Palette swaps per theme (engraved stone-green by day, pale sage at night). WebGL at ≤1.5 DPR; lazy-loaded; CSS halo fallback when unavailable.
 - **Reduced motion:** reveals resolve instantly (zero-duration state changes, no blur/transform travel); smooth scroll off; marquees stop; cursor glow off; WebGL renders a static frame.
 
 ---
@@ -181,7 +181,7 @@ Rules:
 - Breakpoints: `sm 640`, `md 768`, `lg 1024`, `xl 1280`.
 - Horizontal pinned project gallery only at `lg+`; below `lg` a vertical stack.
 - Hero display type clamps; never overflows. Hero exactly fits `100svh` at 390×844.
-- 3D scene fades in from `xl`; CSS fallback orb below (the monolith needs a wide stage and would crowd the headline on tablets).
+- 3D scene is present from `xl` down to phones, but on small screens it recedes to a dimmed watermark behind the editorial column, with fewer particles and 1× DPR.
 - Touch targets ≥ 44px. No hover-only information.
 
 ---

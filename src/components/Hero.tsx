@@ -1,37 +1,17 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import {
   motion,
-  useMotionValueEvent,
   useReducedMotion,
-  useScroll,
 } from 'framer-motion';
 import { useTranslations } from 'next-intl';
-import { useRef } from 'react';
 import { FiArrowDown, FiArrowUpRight } from 'react-icons/fi';
-
-const HeroScene = dynamic(() => import('@/components/three/HeroScene'), {
-  ssr: false,
-});
 
 const lineEase = [0.22, 1, 0.36, 1] as const;
 
 export function Hero() {
   const t = useTranslations('Hero');
   const reduced = useReducedMotion();
-  const heroRef = useRef<HTMLElement>(null);
-  const sceneProgress = useRef(0);
-
-  // Scroll drives the strata separation: 0 = assembled monolith,
-  // 1 = fully unstacked as the hero hands over to About.
-  const { scrollYProgress } = useScroll({
-    target: heroRef,
-    offset: ['start start', 'end start'],
-  });
-  useMotionValueEvent(scrollYProgress, 'change', (value) => {
-    sceneProgress.current = value;
-  });
 
   const stats = [
     { value: '3+', label: t('statYears') },
@@ -41,40 +21,15 @@ export function Hero() {
 
   return (
     <section
-      ref={heroRef}
       id="hero"
       aria-labelledby="hero-title"
       className="relative isolate flex min-h-[100svh] flex-col justify-center overflow-hidden pt-24 pb-8 md:pt-24"
     >
-      {/* Ambient light */}
+      {/* Ambient light — the cosmic core itself lives in the fixed layer
+          behind the page, so the hero only adds a whisper of local haze. */}
       <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
-        <div className="glow-orb left-[-10%] top-[10%] h-[34rem] w-[34rem] bg-accent/10 md:bg-accent/20" />
-        <div className="glow-orb right-[-8%] top-[30%] h-[30rem] w-[30rem] bg-accent-soft/10 md:bg-accent-soft/10" />
-        <div className="absolute inset-0 grid-lines opacity-40" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_left,var(--bg)_18%,transparent_72%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-bg to-transparent" />
-      </div>
-
-      {/* WebGL scene — desktop only: the monolith needs a wide stage,
-          below lg it would crowd the headline. */}
-      <div className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[44%] opacity-75 xl:block">
-        <HeroScene reduced={Boolean(reduced)} progressRef={sceneProgress} />
-      </div>
-
-      {/* Readability veil above the scene */}
-      <div
-        className="pointer-events-none absolute inset-0 -z-[5] hidden xl:block"
-        aria-hidden="true"
-        style={{
-          background:
-            'linear-gradient(90deg, var(--bg) 0%, rgb(var(--bg-rgb) / 0.92) 28%, rgb(var(--bg-rgb) / 0.45) 56%, rgb(var(--bg-rgb) / 0.05) 82%, transparent 100%)',
-        }}
-      />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 -z-[5] h-48 bg-gradient-to-t from-bg via-bg/60 to-transparent" aria-hidden="true" />
-
-      {/* CSS fallback orb on small screens */}
-      <div className="pointer-events-none absolute right-[-20%] top-24 -z-10 h-72 w-72 xl:hidden" aria-hidden="true">
-        <div className="animate-pulse-glow h-full w-full rounded-full bg-gradient-primary opacity-40 blur-3xl" />
+        <div className="glow-orb left-[-10%] top-[10%] h-[34rem] w-[34rem] bg-accent/10 md:bg-accent/15" />
+        <div className="absolute inset-0 grid-lines opacity-30" />
       </div>
 
       <div className="container-shell relative">
